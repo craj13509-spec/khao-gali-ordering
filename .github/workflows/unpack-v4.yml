@@ -1,0 +1,32 @@
+name: Extract KHAO GALI V4
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract V4
+        run: |
+          rm -rf KHAO_GALI_QR_LIVE_ORDER_V4_EXTRACT
+          mkdir KHAO_GALI_QR_LIVE_ORDER_V4_EXTRACT
+          unzip -q KHAO_GALI_QR_LIVE_ORDER_V4.zip -d KHAO_GALI_QR_LIVE_ORDER_V4_EXTRACT
+          cp -r KHAO_GALI_QR_LIVE_ORDER_V4_EXTRACT/KHAO_GALI_QR_LIVE_ORDER_V4/. .
+          rm -rf KHAO_GALI_QR_LIVE_ORDER_V4_EXTRACT
+          rm -f KHAO_GALI_QR_LIVE_ORDER_V4.zip
+
+      - name: Commit V4 project
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add -A
+          git commit -m "Install KHAO GALI V4 project" || echo "Nothing to commit"
+          git push
