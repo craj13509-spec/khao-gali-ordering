@@ -1,4 +1,4 @@
-name: Build KHAO GALI APK V14
+name: Build KHAO GALI APK V15
 
 on:
   workflow_dispatch:
@@ -25,35 +25,36 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Find V14 ZIP
+      - name: Find V15 ZIP
         id: find_zip
         shell: bash
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'KHAO_GALI_V14_SYSTEM_BAR_FIX_PROJECT.zip' | head -n 1)
+          ZIP_FILE=$(find . -type f -name 'KHAO_GALI_V15_QR_LIVE_PROJECT.zip' | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: V14 ZIP not found"
+            echo "ERROR: V15 ZIP not found"
             exit 1
           fi
 
           echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_OUTPUT"
           echo "Found: $ZIP_FILE"
 
-      - name: Extract V14 project
+      - name: Extract V15 project
         shell: bash
         run: |
-          rm -rf v14_build
-          mkdir -p v14_build
+          rm -rf v15_build
+          mkdir -p v15_build
 
-          unzip -q "${{ steps.find_zip.outputs.ZIP_FILE }}" -d v14_build
+          unzip -q "${{ steps.find_zip.outputs.ZIP_FILE }}" -d v15_build
 
-          echo "V14 project extracted"
+          echo "Extracted files:"
+          find v15_build -maxdepth 4 -type f | head -100
 
       - name: Find Android project
         id: project
         shell: bash
         run: |
-          PROJECT_DIR=$(find v14_build -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) | head -n 1 | xargs -r dirname)
+          PROJECT_DIR=$(find v15_build -type f -name 'settings.gradle' -o -name 'settings.gradle.kts' | head -n 1 | xargs -r dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
             echo "ERROR: Android project not found"
@@ -68,12 +69,10 @@ jobs:
         run: |
           PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
 
-          {
-            echo "android.useAndroidX=true"
-            echo "android.enableJetifier=true"
-          } > "$PROJECT_DIR/gradle.properties"
+          echo "android.useAndroidX=true" > "$PROJECT_DIR/gradle.properties"
+          echo "android.enableJetifier=true" >> "$PROJECT_DIR/gradle.properties"
 
-      - name: Build V14 APK
+      - name: Build V15 APK
         shell: bash
         run: |
           PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
@@ -82,23 +81,9 @@ jobs:
 
           gradle clean :app:assembleDebug --no-daemon
 
-      - name: Check APK
-        shell: bash
-        run: |
-          PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
-
-          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
-
-          if [ ! -f "$APK" ]; then
-            echo "ERROR: APK was not generated"
-            exit 1
-          fi
-
-          ls -lh "$APK"
-
-      - name: Upload KHAO GALI V14 APK
+      - name: Upload KHAO GALI V15 APK
         uses: actions/upload-artifact@v4
         with:
-          name: KHAO-GALI-APK-V14
+          name: KHAO-GALI-APK-V15
           path: ${{ steps.project.outputs.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
