@@ -34,26 +34,38 @@ jobs:
       - name: Extract V9 Android project
         run: |
           rm -rf android_build
-          mkdir android_build
-
+          mkdir -p android_build
           unzip -q KHAO_GALI_CENTRAL_V9.zip -d android_build
 
-          echo "V9 project extracted:"
-          find android_build -maxdepth 4 -type f | head -100
+          echo "Extracted files:"
+          find android_build -maxdepth 5 -type f | head -150
 
       - name: Find Android project
         run: |
-          PROJECT_DIR=$(find android_build -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) \
-            | grep -v "/build/" \
-            | head -1 \
-            | xargs dirname)
+          echo "Searching Android project..."
+
+          PROJECT_DIR=""
+
+          for d in $(find android_build -type f -name "settings.gradle" -o -name "settings.gradle.kts" 2>/dev/null | xargs -r -n1 dirname); do
+            if [ -f "$d/build.gradle" ] || [ -f "$d/build.gradle.kts" ]; then
+              PROJECT_DIR="$d"
+              break
+            fi
+          done
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Android build.gradle not found"
+            echo "Searching for build.gradle..."
+            PROJECT_DIR=$(find android_build -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -print -quit | xargs -r dirname)
+          fi
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Android project not found inside V9 ZIP."
+            echo "ZIP contents:"
+            find android_build -maxdepth 8 -type f
             exit 1
           fi
 
-          echo "Android project:"
+          echo "Android project found at:"
           echo "$PROJECT_DIR"
 
           echo "$PROJECT_DIR" > project_path.txt
@@ -76,19 +88,32 @@ jobs:
           echo "Building from:"
           pwd
 
-          echo "Files:"
+          echo "Project files:"
           ls -la
 
           gradle clean assembleDebug --no-daemon
 
       - name: Find APK
         run: |
-          echo "Searching for APK..."
-          find android_build -type f -name "*.apk"
+          echo "Searching APK..."
+
+          find android_build -type f -name "*.apk" -print
+
+          APK=$(find android_build -type f -name "*.apk" | head -1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK was not generated."
+            exit 1
+          fi
+
+          echo "APK found:"
+          echo "$APK"
+
+          cp "$APK" KHAO-GALI-APK.apk
 
       - name: Upload KHAO GALI APK
         uses: actions/upload-artifact@v4
         with:
           name: KHAO-GALI-APK-V9
-          path: android_build/**/build/outputs/apk/debug/*.apk
+          path: KHAO-GALI-APK.apk
           if-no-files-found: error
