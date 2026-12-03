@@ -1,727 +1,982 @@
 from flask import Flask, request, jsonify, render_template_string
-import sqlite3
-import os
-from datetime import datetime
+from pathlib import Path
+import json, sqlite3, datetime, os
 
 app = Flask(__name__)
-
-DB = "orders.db"
-
+BASE = Path(__file__).resolve().parent
+DB = BASE / "orders.db"
 MENU = [
-    {
-        "id": 1,
-        "category": "Tandoor Gali Se - Veg Starters",
-        "name": "Paneer Tikka",
-        "price": 360,
-        "description": "Soft paneer marinated with Indian spices and grilled to perfection."
-    },
-    {
-        "id": 2,
-        "category": "Tandoor Gali Se - Veg Starters",
-        "name": "Paneer Malai Tikka",
-        "price": 370,
-        "description": "Creamy malai marinated paneer tikka."
-    },
-    {
-        "id": 3,
-        "category": "Tandoor Gali Se - Veg Starters",
-        "name": "Paneer Kali Mirch Tikka",
-        "price": 360,
-        "description": "Paneer tikka with black pepper flavour."
-    },
-    {
-        "id": 4,
-        "category": "Tandoor Gali Se - Veg Starters",
-        "name": "Paneer Bhatti Tikka",
-        "price": 370,
-        "description": "Char-grilled bhatti style paneer tikka."
-    },
-    {
-        "id": 5,
-        "category": "Tandoor Gali Se - Non Veg Starters",
-        "name": "Angari Seekh Kabab",
-        "price": 360,
-        "description": "Juicy seekh kabab cooked with aromatic spices."
-    }
-]
-
-
-def db():
-    con = sqlite3.connect(DB)
-    con.row_factory = sqlite3.Row
-    return con
-
-
-def init_db():
-    con = db()
-
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS orders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            table_no TEXT,
-            customer_count INTEGER DEFAULT 1,
-            items TEXT,
-            total REAL,
-            status TEXT DEFAULT 'New',
-            created_at TEXT
-        )
-    """)
-
-    con.commit()
-    con.close()
-
-
-CUSTOMER_HTML = """
-<!DOCTYPE html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KHAO GALI</title>
-
-<style>
-* {
-    box-sizing:border-box;
-}
-
-body {
-    margin:0;
-    font-family:Arial,sans-serif;
-    background:#f8f2e8;
-    color:#111;
-}
-
-.header {
-    background:#005845;
-    color:white;
-    padding:20px 24px;
-}
-
-.logo {
-    font-size:32px;
-    font-weight:bold;
-}
-
-.address {
-    margin-top:6px;
-    font-size:16px;
-}
-
-.table {
-    margin-top:20px;
-    font-size:24px;
-    font-weight:bold;
-}
-
-.search {
-    margin:15px 24px;
-}
-
-.search input {
-    width:100%;
-    padding:18px;
-    border:0;
-    border-radius:35px;
-    font-size:20px;
-}
-
-.categories {
-    display:flex;
-    overflow-x:auto;
-    gap:8px;
-    padding:5px 24px 15px;
-}
-
-.cat {
-    background:white;
-    border-radius:30px;
-    padding:14px 25px;
-    white-space:nowrap;
-}
-
-.cat.active {
-    background:#005845;
-    color:white;
-}
-
-.section {
-    padding:5px 24px;
-}
-
-.item {
-    background:white;
-    border-radius:25px;
-    margin:15px 0;
-    padding:20px;
-    display:flex;
-    gap:15px;
-    align-items:center;
-    box-shadow:0 2px 8px #00000012;
-}
-
-.photo {
-    width:120px;
-    height:120px;
-    border-radius:18px;
-    background:#e9e4d9;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    color:#777;
-    font-size:14px;
-    text-align:center;
-    flex-shrink:0;
-}
-
-.info {
-    flex:1;
-}
-
-.name {
-    font-size:22px;
-    font-weight:bold;
-}
-
-.price {
-    color:#005845;
-    font-size:21px;
-    font-weight:bold;
-    margin-top:8px;
-}
-
-.desc {
-    color:#666;
-    margin-top:7px;
-    font-size:14px;
-}
-
-button {
-    border:0;
-    background:#005845;
-    color:white;
-    padding:15px 25px;
-    border-radius:30px;
-    font-size:17px;
-}
-
-.bottom {
-    position:fixed;
-    bottom:0;
-    left:0;
-    right:0;
-    background:#005845;
-    padding:14px 24px;
-    display:flex;
-    gap:10px;
-}
-
-.bottom button {
-    background:white;
-    color:#005845;
-    flex:1;
-}
-
-.modal {
-    display:none;
-    position:fixed;
-    inset:0;
-    background:#0008;
-    align-items:center;
-    justify-content:center;
-    padding:25px;
-}
-
-.modalbox {
-    background:white;
-    border-radius:25px;
-    padding:25px;
-    width:100%;
-    max-width:450px;
-}
-
-.close {
-    float:right;
-    background:#eee;
-    color:#111;
-}
-</style>
-</head>
-
-<body>
-
-<div class="header">
-    <div class="logo">KHAO GALI</div>
-    <div class="address">G24 • MIRACLE MILE • SECTOR 60 • GURUGRAM</div>
-
-    <div class="table">
-        TABLE {{ table_no }}
-    </div>
-</div>
-
-<div class="search">
-    <input id="search" placeholder="Search your favourite dish"
-           onkeyup="searchDish()">
-</div>
-
-<div class="categories">
-    <div class="cat active" onclick="filterCategory('ALL',this)">ALL</div>
-
-    {% for c in categories %}
-    <div class="cat" onclick="filterCategory('{{c}}',this)">
-        {{c}}
-    </div>
-    {% endfor %}
-</div>
-
-<div class="section">
-    <h2 id="sectionTitle">Menu</h2>
-
-    <div id="menu">
-
-    {% for item in menu %}
-
-    <div class="item"
-         data-name="{{item.name}}"
-         data-category="{{item.category}}"
-         onclick="showDetails({{item.id}})">
-
-        <div class="photo">
-            FOOD PHOTO
-        </div>
-
-        <div class="info">
-
-            <div class="name">
-                {{item.name}}
-            </div>
-
-            <div class="price">
-                ₹{{item.price}}
-            </div>
-
-            <div class="desc">
-                {{item.description}}
-            </div>
-
-        </div>
-
-        <button onclick="event.stopPropagation(); addItem({{item.id}})">
-            ADD
-        </button>
-
-    </div>
-
-    {% endfor %}
-
-    </div>
-</div>
-
-<div class="bottom">
-    <button onclick="viewCart()">
-        VIEW CART (<span id="cartCount">0</span>)
-    </button>
-
-    <button onclick="callWaiter()">
-        CALL WAITER
-    </button>
-</div>
-
-
-<div class="modal" id="details">
-
-    <div class="modalbox">
-
-        <button class="close" onclick="closeDetails()">
-            X
-        </button>
-
-        <h2 id="detailName"></h2>
-
-        <h3 id="detailPrice"></h3>
-
-        <p id="detailDescription"></p>
-
-        <button onclick="addDetailItem()">
-            ADD TO CART
-        </button>
-
-    </div>
-
-</div>
-
-
-<script>
-
-const menu = {{menu|tojson}};
-
-let cart = [];
-let selectedItem = null;
-
-function addItem(id) {
-
-    const item = menu.find(x => x.id === id);
-
-    cart.push(item);
-
-    document.getElementById("cartCount").innerText = cart.length;
-
-    alert(item.name + " added to cart");
-}
-
-
-function showDetails(id) {
-
-    selectedItem = menu.find(x => x.id === id);
-
-    document.getElementById("detailName").innerText =
-        selectedItem.name;
-
-    document.getElementById("detailPrice").innerText =
-        "₹" + selectedItem.price;
-
-    document.getElementById("detailDescription").innerText =
-        selectedItem.description;
-
-    document.getElementById("details").style.display = "flex";
-}
-
-
-function closeDetails() {
-
-    document.getElementById("details").style.display = "none";
-}
-
-
-function addDetailItem() {
-
-    addItem(selectedItem.id);
-
-    closeDetails();
-}
-
-
-function searchDish() {
-
-    let text =
-        document.getElementById("search").value.toLowerCase();
-
-    document.querySelectorAll(".item").forEach(function(el) {
-
-        let name =
-            el.dataset.name.toLowerCase();
-
-        el.style.display =
-            name.includes(text) ? "flex" : "none";
-
-    });
-}
-
-
-function filterCategory(category, element) {
-
-    document.querySelectorAll(".cat")
-        .forEach(x => x.classList.remove("active"));
-
-    element.classList.add("active");
-
-    document.querySelectorAll(".item").forEach(function(el) {
-
-        if(category === "ALL") {
-            el.style.display = "flex";
-        }
-        else {
-            el.style.display =
-                el.dataset.category === category
-                ? "flex"
-                : "none";
-        }
-
-    });
-}
-
-
-function viewCart() {
-
-    if(cart.length === 0) {
-
-        alert("Cart is empty");
-
-        return;
-    }
-
-    let total = 0;
-
-    cart.forEach(function(item) {
-        total += Number(item.price);
-    });
-
-    alert(
-        "Items: " + cart.length +
-        "\\nTotal: ₹" + total +
-        "\\n\\nOrder system ready."
-    );
-}
-
-
-function callWaiter() {
-
-    alert("Waiter request sent for Table {{table_no}}");
-}
-
-</script>
-
-</body>
-</html>
-"""
-
-
-ADMIN_HTML = """
-<!DOCTYPE html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-
-<title>KHAO GALI - Master</title>
-
-<style>
-body{
-font-family:Arial;
-background:#f4f4f4;
-padding:20px;
-}
-
-h1{
-color:#005845;
-}
-
-.card{
-background:white;
-padding:20px;
-margin:15px 0;
-border-radius:15px;
-}
-
-table{
-width:100%;
-border-collapse:collapse;
-}
-
-td,th{
-padding:10px;
-border-bottom:1px solid #ddd;
-text-align:left;
-}
-</style>
-
-</head>
-
-<body>
-
-<h1>KHAO GALI MASTER APP</h1>
-
-<div class="card">
-
-<h2>Today's Report</h2>
-
-<p>
-Total Bills:
-<b>{{total_bills}}</b>
-</p>
-
-<p>
-Total Customers:
-<b>{{customers}}</b>
-</p>
-
-<p>
-Total Sale:
-<b>₹{{sale}}</b>
-</p>
-
-</div>
-
-
-<div class="card">
-
-<h2>Table Wise Report</h2>
-
-<table>
-
-<tr>
-<th>Table</th>
-<th>Bills</th>
-<th>Customers</th>
-<th>Sale</th>
-</tr>
-
-{% for r in table_report %}
-
-<tr>
-<td>{{r.table_no}}</td>
-<td>{{r.bills}}</td>
-<td>{{r.customers}}</td>
-<td>₹{{r.sale}}</td>
-</tr>
-
-{% endfor %}
-
-</table>
-
-</div>
-
-
-<div class="card">
-
-<h2>Item Wise Sale</h2>
-
-<p>
-Orders are stored centrally in the database.
-</p>
-
-</div>
-
-</body>
-</html>
-"""
-
-
-@app.route("/")
-def home():
-
-    table_no = request.args.get("table", "NOT SELECTED")
-
-    categories = sorted(
-        list(set(x["category"] for x in MENU))
-    )
-
-    return render_template_string(
-        CUSTOMER_HTML,
-        menu=MENU,
-        categories=categories,
-        table_no=table_no
-    )
-
-
-@app.route("/admin")
-def admin():
-
-    con = db()
-
-    rows = con.execute("""
-        SELECT * FROM orders
-        ORDER BY id DESC
-    """).fetchall()
-
-    con.close()
-
-    total_bills = len(rows)
-
-    customers = sum(
-        int(r["customer_count"])
-        for r in rows
-    )
-
-    sale = sum(
-        float(r["total"])
-        for r in rows
-    )
-
-    table_data = {}
-
-    for r in rows:
-
-        table = r["table_no"]
-
-        if table not in table_data:
-            table_data[table] = {
-                "table_no": table,
-                "bills": 0,
-                "customers": 0,
-                "sale": 0
-            }
-
-        table_data[table]["bills"] += 1
-        table_data[table]["customers"] += int(
-            r["customer_count"]
-        )
-        table_data[table]["sale"] += float(
-            r["total"]
-        )
-
-    return render_template_string(
-        ADMIN_HTML,
-        total_bills=total_bills,
-        customers=customers,
-        sale=sale,
-        table_report=list(table_data.values())
-    )
-
-
-@app.route("/api/orders", methods=["POST"])
-def create_order():
-
-    data = request.get_json(force=True)
-
-    table = str(
-        data.get("table", "01")
-    )
-
-    items = data.get("items", [])
-
-    total = float(
-        data.get("total", 0)
-    )
-
-    customer_count = int(
-        data.get("customer_count", 1)
-    )
-
-    con = db()
-
-    cur = con.execute("""
-        INSERT INTO orders
-        (table_no, customer_count, items, total, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (
-        table,
-        customer_count,
-        str(items),
-        total,
-        "New",
-        datetime.now().strftime(
-            "%Y-%m-%d %H:%M:%S"
-        )
-    ))
-
-    con.commit()
-
-    order_id = cur.lastrowid
-
-    con.close()
-
-    return jsonify({
-        "success": True,
-        "order_id": order_id
-    })
-
-
-@app.route("/health")
-def health():
-
-    return jsonify({
-        "ok": True,
-        "service": "KHAO GALI"
-    })
-
-
-if __name__ == "__main__":
-
-    init_db()
-
-    port = int(
-        os.environ.get("PORT", 5000)
-    )
-
-    app.run(
-        host="0.0.0.0",
-        port=port
-    )
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Paneer Tikka",
+    "price": 360,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Paneer Malai Tikka",
+    "price": 370,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Paneer Kali Mirch Tikka",
+    "price": 360,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Paneer Bhatti Tikka",
+    "price": 370,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Angari Seekh Kabab",
+    "price": 360,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Tandoori Mushroom",
+    "price": 360,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Veg Galouti (Shallow Fry)",
+    "price": 370,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Soya Tandoori Chaap",
+    "price": 330,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Soya Malai Chaap",
+    "price": 340,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Soya Bhatti Chaap",
+    "price": 350,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Tandoori Broccoli & Pineapple",
+    "price": 350,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Tandoor Gali Se - Veg Starters",
+    "name": "Tandoori Cheese Broccoli",
+    "price": 380,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Veg Roomali Roti Rolls",
+    "name": "Paneer Tikka Roll",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Veg Roomali Roti Rolls",
+    "name": "Paneer Bhatti Tikka Roll",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Veg Roomali Roti Rolls",
+    "name": "Paneer Malai Tikka Roll",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Veg Roomali Roti Rolls",
+    "name": "Soya Bhatti Chaap Roll",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Veg Roomali Roti Rolls",
+    "name": "Soya Malai Chaap Roll",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Veg Roomali Roti Rolls",
+    "name": "Soya Tandoori Chaap Roll",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Veg Roomali Roti Rolls",
+    "name": "Angari Seekh Roll",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Peri Peri Tikka",
+    "price": 440,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Tikka",
+    "price": 440,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Lemon Tikka",
+    "price": 450,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Malai Tikka",
+    "price": 450,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Kali Mirch Tikka",
+    "price": 440,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Garlic Tikka",
+    "price": 450,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Bhatti Tikka",
+    "price": 470,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Reshmi Tikka",
+    "price": 450,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Tandoori Chicken Full",
+    "price": 620,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Afghani Chicken Full",
+    "price": 640,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Tandoori Bhatti Chicken Full",
+    "price": 650,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Tandoori Chicken Half",
+    "price": 370,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Afghani Chicken Half",
+    "price": 390,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Tandoori Bhatti Chicken Half",
+    "price": 395,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Tandoori Tangri (4pc)",
+    "price": 420,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Afghani Tangri (4pc)",
+    "price": 440,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Bhatti Tangri (4pc)",
+    "price": 450,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Starters",
+    "name": "Chicken Lemon Tangri (4pc)",
+    "price": 440,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Biryani",
+    "name": "Veg Biryani",
+    "price": 390,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Biryani",
+    "name": "Chicken Biryani",
+    "price": 450,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Kababs (Chef's Spl.)",
+    "name": "Chicken Seekh Gilafi",
+    "price": 450,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chicken Kababs (Chef's Spl.)",
+    "name": "Chicken Makhmali Seekh",
+    "price": 430,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Mutton Kababs (Chef's Spl.)",
+    "name": "Mutton Seekh Makhmali (6pc)",
+    "price": 490,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Mutton Kababs (Chef's Spl.)",
+    "name": "Mutton Seekh Kebab (6pc)",
+    "price": 495,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Mutton Kababs (Chef's Spl.)",
+    "name": "Mutton Galauti Kebab (Shallow Fry)",
+    "price": 495,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Fish Tikka / Fish Kabab",
+    "name": "Fish Tikka (Seasonal)",
+    "price": 630,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Fish Tikka / Fish Kabab",
+    "name": "Afghani Fish Tikka (Seasonal)",
+    "price": 650,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Fish Tikka / Fish Kabab",
+    "name": "Fish Lemon Tikka (Seasonal)",
+    "price": 650,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Fish Tikka / Fish Kabab",
+    "name": "Bhatti Fish Tikka (Seasonal)",
+    "price": 680,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Non Veg Roomali Roti Rolls",
+    "name": "Chicken Seekh Roll",
+    "price": 295,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Non Veg Roomali Roti Rolls",
+    "name": "Chicken Makhmali Roll",
+    "price": 295,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Non Veg Roomali Roti Rolls",
+    "name": "Chicken Tikka Roll",
+    "price": 295,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Non Veg Roomali Roti Rolls",
+    "name": "Chicken Malai Tikka Roll",
+    "price": 295,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Non Veg Roomali Roti Rolls",
+    "name": "Chicken Bhatti Tikka Roll",
+    "price": 295,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Non Veg Roomali Roti Rolls",
+    "name": "Mutton Seekh Kebab Roll",
+    "price": 295,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Non Veg Roomali Roti Rolls",
+    "name": "Mutton Makhmali Kebab Roll",
+    "price": 295,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Roomali",
+    "price": 30,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Khamiri Tandoori Roti",
+    "price": 30,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Butter Roti",
+    "price": 40,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Plain Naan",
+    "price": 40,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Butter Naan",
+    "price": 55,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Garlic Naan",
+    "price": 60,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Lachha Parantha",
+    "price": 60,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Ajwain Parantha",
+    "price": 65,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Mint Parantha",
+    "price": 65,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Green Chilly Parantha",
+    "price": 65,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Bread",
+    "name": "Red Chilly Parantha",
+    "price": 65,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Thukpa Soup",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Thukpa Soup (Non-Veg)",
+    "price": 270,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Tom Yum Soup",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Tom Yum Soup (Non-Veg)",
+    "price": 270,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Lemon Coriander Soup",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Lemon Coriander Soup (Non-Veg)",
+    "price": 270,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Manchow Soup",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Manchow Soup (Non-Veg)",
+    "price": 270,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Hot & Sour Soup",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Hot & Sour Soup (Non-Veg)",
+    "price": 270,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Sweet Corn Soup",
+    "price": 250,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Gali Se - Soups",
+    "name": "Sweet Corn Soup (Non-Veg)",
+    "price": 270,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Honey Chilly Potatoes",
+    "price": 330,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Crispy Mushroom",
+    "price": 380,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Chilly Mushroom",
+    "price": 380,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Chilly Paneer",
+    "price": 380,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Spring Rolls",
+    "price": 290,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Stir Fry Veggies",
+    "price": 420,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Steamed Veggies",
+    "price": 420,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Crispy Chilly Lotus Stem",
+    "price": 380,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Manchurian Dry",
+    "price": 380,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Veg. Starters",
+    "name": "Water Chestnut with Crispy Peppercorn",
+    "price": 450,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Kung Pao Chicken Dry",
+    "price": 470,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Chilly Chicken Dry",
+    "price": 460,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Honey Chilly Chicken Dry",
+    "price": 470,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Chicken Lollypop (8 Pc)",
+    "price": 420,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Chicken Wings in Schezwan Style",
+    "price": 470,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Chicken Black Pepper Dry",
+    "price": 490,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Chicken Dry Red Chilli",
+    "price": 440,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Beijing Chicken Dry (Chef's Spl.)",
+    "price": 470,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Chicken in Black Bean Sauce Dry",
+    "price": 470,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Basil Chilly Chicken Dry (Chef's Spl.)",
+    "price": 480,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Chicken Spring Rolls",
+    "price": 330,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Chinese Non-Veg. Starters",
+    "name": "Chicken Manchurian Dry",
+    "price": 470,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Dimsums",
+    "name": "Steamed Dimsums",
+    "price": 270,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Dimsums",
+    "name": "Steamed Dimsums (Non-Veg)",
+    "price": 290,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Dimsums",
+    "name": "Pan Fried Dimsums",
+    "price": 270,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Dimsums",
+    "name": "Pan Fried Dimsums (Non-Veg)",
+    "price": 290,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Dimsums",
+    "name": "Tandoori Dimsums",
+    "price": 290,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Dimsums",
+    "name": "Tandoori Dimsums (Non-Veg)",
+    "price": 310,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Dimsums",
+    "name": "Bhatti Tandoori Dimsums",
+    "price": 300,
+    "veg": true,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Dimsums",
+    "name": "Bhatti Tandoori Dimsums (Non-Veg)",
+    "price": 320,
+    "veg": false,
+    "description": "",
+    "available": true,
+    "image": ""
+  },
+  {
+    "category": "Di
