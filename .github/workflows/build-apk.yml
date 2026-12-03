@@ -1,4 +1,4 @@
-name: Build KHAO GALI APK V13
+name: Build KHAO GALI APK V14
 
 on:
   workflow_dispatch:
@@ -25,36 +25,35 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Find V13 ZIP
+      - name: Find V14 ZIP
         id: find_zip
         shell: bash
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'KHAO_GALI_V13_PERFECT_FIT_PROJECT.zip' | head -n 1)
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'KHAO_GALI_V14_SYSTEM_BAR_FIX_PROJECT.zip' | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: V13 ZIP not found"
+            echo "ERROR: V14 ZIP not found"
             exit 1
           fi
 
           echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_OUTPUT"
           echo "Found: $ZIP_FILE"
 
-      - name: Extract V13 project
+      - name: Extract V14 project
         shell: bash
         run: |
-          rm -rf v13_build
-          mkdir -p v13_build
+          rm -rf v14_build
+          mkdir -p v14_build
 
-          unzip -q "${{ steps.find_zip.outputs.ZIP_FILE }}" -d v13_build
+          unzip -q "${{ steps.find_zip.outputs.ZIP_FILE }}" -d v14_build
 
-          echo "Extracted files:"
-          find v13_build -maxdepth 3 -type f | head -100
+          echo "V14 project extracted"
 
       - name: Find Android project
         id: project
         shell: bash
         run: |
-          PROJECT_DIR=$(find v13_build -type f -name 'settings.gradle' -o -name 'settings.gradle.kts' | head -n 1 | xargs -r dirname)
+          PROJECT_DIR=$(find v14_build -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) | head -n 1 | xargs -r dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
             echo "ERROR: Android project not found"
@@ -74,7 +73,7 @@ jobs:
             echo "android.enableJetifier=true"
           } > "$PROJECT_DIR/gradle.properties"
 
-      - name: Build V13 APK
+      - name: Build V14 APK
         shell: bash
         run: |
           PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
@@ -97,9 +96,9 @@ jobs:
 
           ls -lh "$APK"
 
-      - name: Upload KHAO GALI V13 APK
+      - name: Upload KHAO GALI V14 APK
         uses: actions/upload-artifact@v4
         with:
-          name: KHAO-GALI-APK-V13
+          name: KHAO-GALI-APK-V14
           path: ${{ steps.project.outputs.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
