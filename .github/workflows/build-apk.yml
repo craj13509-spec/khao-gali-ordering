@@ -27,7 +27,7 @@ jobs:
 
       - name: Check V9 ZIP
         run: |
-          echo "Checking V9 project..."
+          echo "Checking V9 ZIP..."
           ls -lh
           test -f KHAO_GALI_CENTRAL_V9.zip
 
@@ -38,19 +38,22 @@ jobs:
 
           unzip -q KHAO_GALI_CENTRAL_V9.zip -d android_build
 
-          echo "Extracted files:"
-          find android_build -maxdepth 3 -type f | head -100
+          echo "V9 project extracted:"
+          find android_build -maxdepth 4 -type f | head -100
 
       - name: Find Android project
         run: |
-          PROJECT_DIR=$(find android_build -name settings.gradle -o -name settings.gradle.kts | head -1 | xargs dirname)
+          PROJECT_DIR=$(find android_build -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) \
+            | grep -v "/build/" \
+            | head -1 \
+            | xargs dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Android project not found"
+            echo "ERROR: Android build.gradle not found"
             exit 1
           fi
 
-          echo "Android project found at:"
+          echo "Android project:"
           echo "$PROJECT_DIR"
 
           echo "$PROJECT_DIR" > project_path.txt
@@ -59,7 +62,9 @@ jobs:
         run: |
           PROJECT_DIR=$(cat project_path.txt)
 
-          echo "android.useAndroidX=true" > "$PROJECT_DIR/gradle.properties"
+          touch "$PROJECT_DIR/gradle.properties"
+
+          echo "android.useAndroidX=true" >> "$PROJECT_DIR/gradle.properties"
           echo "android.enableJetifier=true" >> "$PROJECT_DIR/gradle.properties"
 
       - name: Build APK
@@ -68,13 +73,17 @@ jobs:
 
           cd "$PROJECT_DIR"
 
-          chmod +x gradlew
+          echo "Building from:"
+          pwd
 
-          ./gradlew clean assembleDebug --no-daemon
+          echo "Files:"
+          ls -la
+
+          gradle clean assembleDebug --no-daemon
 
       - name: Find APK
         run: |
-          echo "Searching APK..."
+          echo "Searching for APK..."
           find android_build -type f -name "*.apk"
 
       - name: Upload KHAO GALI APK
