@@ -1,4 +1,4 @@
-name: Build KHAO GALI APK V19
+name: Build KHAO GALI MASTER V1
 
 on:
   workflow_dispatch:
@@ -7,124 +7,112 @@ on:
       - main
 
 jobs:
-  build:
+  build-master:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Find V19 ZIP
+      - name: Find MASTER V1 ZIP
         id: find_zip
         shell: bash
         run: |
-          ZIP_FILE=$(find . -maxdepth 3 -type f -name 'KHAO_GALI_V19_ICON_ONLY_PROJECT.zip' | head -n 1)
+          ZIP_FILE=$(find . -maxdepth 2 -type f \
+            -name 'KHAO_GALI_MASTER_CUSTOMER_V1.zip' | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: KHAO_GALI_V19_ICON_ONLY_PROJECT.zip not found"
-            echo "Available ZIP files:"
-            find . -maxdepth 3 -type f -name '*.zip'
+            echo "ERROR: KHAO_GALI_MASTER_CUSTOMER_V1.zip not found"
             exit 1
           fi
 
           echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_OUTPUT"
           echo "Found: $ZIP_FILE"
 
-      - name: Extract V19 project
+      - name: Extract MASTER V1
         shell: bash
         run: |
-          rm -rf v19_build
-          mkdir -p v19_build
+          rm -rf master_v1
+          mkdir -p master_v1
 
-          unzip -q "${{ steps.find_zip.outputs.ZIP_FILE }}" -d v19_build
+          unzip -q "${{ steps.find_zip.outputs.ZIP_FILE }}" \
+            -d master_v1
 
-          echo "Extracted project:"
-          find v19_build -maxdepth 3 -type f | sort | head -100
+          echo "MASTER V1 extracted:"
+          find master_v1 -maxdepth 3 -type f | sort
 
-      - name: Locate Android project
-        id: project
+      - name: Locate Flask application
+        id: locate_app
         shell: bash
         run: |
-          PROJECT_DIR=$(find v19_build -type f -name 'settings.gradle' -o -name 'settings.gradle.kts' | head -n 1 | xargs -r dirname)
+          APP_DIR=$(find master_v1 -type f -name "app.py" \
+            -printf '%h\n' | head -n 1)
 
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Android project not found"
+          if [ -z "$APP_DIR" ]; then
+            echo "ERROR: app.py not found"
             exit 1
           fi
 
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Android project found at: $PROJECT_DIR"
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_OUTPUT"
+          echo "Application directory: $APP_DIR"
 
-      - name: Verify V19 icon
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: ${{ steps.locate_app.outputs.APP_DIR }}
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Validate Flask application
+        working-directory: ${{ steps.locate_app.outputs.APP_DIR }}
+        env:
+          ADMIN_PIN: "1234"
+          PUBLIC_SERVER_URL: "https://example.com"
+        run: |
+          python - <<'PY'
+          from app import app
+
+          print("KHAO GALI MASTER V1 loaded successfully")
+          print("Routes:")
+          for rule in app.url_map.iter_rules():
+              print(rule)
+          PY
+
+      - name: Check required files
+        working-directory: ${{ steps.locate_app.outputs.APP_DIR }}
+        run: |
+          test -f app.py
+          test -f menu.json
+          test -f requirements.txt
+          test -f render.yaml
+          test -d templates
+          test -f templates/customer.html
+          test -f templates/admin.html
+
+          echo "All required MASTER V1 files are present."
+
+      - name: Create deployment package
         shell: bash
         run: |
-          PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
+          rm -rf KHAO_GALI_MASTER_V1_PACKAGE
+          mkdir -p KHAO_GALI_MASTER_V1_PACKAGE
 
-          ICON=$(find "$PROJECT_DIR" -type f -name 'khao_gali_icon.png' | head -n 1)
+          cp -R "${{ steps.locate_app.outputs.APP_DIR }}/." \
+            KHAO_GALI_MASTER_V1_PACKAGE/
 
-          if [ -z "$ICON" ]; then
-            echo "ERROR: KHAO GALI icon not found"
-            exit 1
-          fi
+          cd KHAO_GALI_MASTER_V1_PACKAGE
+          zip -qr ../KHAO_GALI_MASTER_V1_READY.zip .
 
-          echo "V19 icon found: $ICON"
+          cd ..
+          echo "MASTER V1 package created successfully."
 
-      - name: Enable AndroidX
-        shell: bash
-        run: |
-          PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
-
-          echo "android.useAndroidX=true" > "$PROJECT_DIR/gradle.properties"
-          echo "android.enableJetifier=true" >> "$PROJECT_DIR/gradle.properties"
-
-      - name: Make Gradle executable
-        shell: bash
-        run: |
-          PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
-
-          if [ -f "$PROJECT_DIR/gradlew" ]; then
-            chmod +x "$PROJECT_DIR/gradlew"
-          fi
-
-      - name: Build V19 APK
-        shell: bash
-        run: |
-          PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
-
-          cd "$PROJECT_DIR"
-
-          if [ -f "./gradlew" ]; then
-            ./gradlew clean assembleDebug --no-daemon
-          else
-            gradle clean assembleDebug --no-daemon
-          fi
-
-      - name: Find APK
-        id: apk
-        shell: bash
-        run: |
-          APK_FILE=$(find "${{ steps.project.outputs.PROJECT_DIR }}" -type f -name '*.apk' | head -n 1)
-
-          if [ -z "$APK_FILE" ]; then
-            echo "ERROR: APK was not generated"
-            exit 1
-          fi
-
-          echo "APK_FILE=$APK_FILE" >> "$GITHUB_OUTPUT"
-          echo "APK generated: $APK_FILE"
-
-      - name: Upload KHAO GALI V19 APK
+      - name: Upload MASTER V1 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KHAO-GALI-V19-APK
-          path: ${{ steps.apk.outputs.APK_FILE }}
-          if-no-files-found: error
+          name: KHAO-GALI-MASTER-V1
+          path: KHAO_GALI_MASTER_V1_READY.zip
+          retention-days: 30
