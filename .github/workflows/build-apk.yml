@@ -1,4 +1,4 @@
-name: Build KHAO GALI APK V10
+name: Build KHAO GALI APK
 
 on:
   workflow_dispatch:
@@ -11,10 +11,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -22,112 +23,110 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
-      - name: Find KHAO GALI ZIP
-        shell: bash
+      - name: Find V11 ZIP
         run: |
-          set -e
+          echo "Searching for V11 ZIP..."
 
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*KHAO*GALI*CENTRAL*.zip' | head -1)
+          V11_ZIP=$(find . -maxdepth 1 -type f -iname '*V11*.zip' | head -n 1)
 
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: KHAO GALI CENTRAL ZIP not found."
-            echo "Files in repository:"
+          if [ -z "$V11_ZIP" ]; then
+            echo "ERROR: V11 ZIP not found"
+            echo "Files available in repository:"
             ls -lah
             exit 1
           fi
 
-          echo "Using ZIP: $ZIP_FILE"
-          echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_ENV"
+          echo "V11 ZIP found:"
+          echo "$V11_ZIP"
 
-      - name: Extract Android project
-        shell: bash
+          echo "$V11_ZIP" > v11_zip_path.txt
+
+      - name: Extract V11 Android project
         run: |
-          set -e
-
           rm -rf android_build
           mkdir -p android_build
 
-          unzip -q "$ZIP_FILE" -d android_build
+          V11_ZIP=$(cat v11_zip_path.txt)
+
+          echo "Extracting:"
+          echo "$V11_ZIP"
+
+          unzip -q "$V11_ZIP" -d android_build
 
           echo "Extracted files:"
-          find android_build -maxdepth 4 -type f | head -150
+          find android_build -maxdepth 4 -type f | head -100
 
-      - name: Locate Android project
-        shell: bash
+      - name: Find Android project
         run: |
-          set -e
+          echo "Searching for Android project..."
 
-          PROJECT_DIR=$(find android_build -type f \( \
-            -name "settings.gradle" -o \
-            -name "settings.gradle.kts" \
-          \) -print -quit)
+          PROJECT_DIR=$(find android_build -type f \
+            \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
+            -print -quit | xargs -r dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: settings.gradle not found."
-            find android_build -maxdepth 6 -type f
+            echo "ERROR: Android project not found"
+            echo "Searching for build.gradle files:"
+            find android_build -type f \
+              \( -name "build.gradle" -o -name "build.gradle.kts" \)
             exit 1
           fi
-
-          PROJECT_DIR=$(dirname "$PROJECT_DIR")
 
           echo "Android project found:"
           echo "$PROJECT_DIR"
 
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "$PROJECT_DIR" > project_path.txt
 
       - name: Enable AndroidX
-        shell: bash
         run: |
-          set -e
+          PROJECT_DIR=$(cat project_path.txt)
+
+          echo "android.useAndroidX=true" >> "$PROJECT_DIR/gradle.properties"
+          echo "android.enableJetifier=true" >> "$PROJECT_DIR/gradle.properties"
+
+      - name: Prepare Gradle
+        run: |
+          PROJECT_DIR=$(cat project_path.txt)
 
           cd "$PROJECT_DIR"
 
-          touch gradle.properties
-
-          grep -qxF "android.useAndroidX=true" gradle.properties || \
-          echo "android.useAndroidX=true" >> gradle.properties
-
-          grep -qxF "android.enableJetifier=true" gradle.properties || \
-          echo "android.enableJetifier=true" >> gradle.properties
-
-      - name: Build APK
-        shell: bash
-        run: |
-          set -e
-
-          cd "$PROJECT_DIR"
-
-          echo "BUILD DIRECTORY:"
-          pwd
-
-          echo "PROJECT FILES:"
-          ls -lah
-
-          gradle clean assembleDebug --no-daemon
-
-      - name: Find APK
-        shell: bash
-        run: |
-          set -e
-
-          APK=$(find "$PROJECT_DIR" -type f -name "*.apk" -print -quit)
-
-          if [ -z "$APK" ]; then
-            echo "ERROR: APK was not generated."
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            echo "Gradle wrapper found"
+          else
+            echo "ERROR: gradlew not found"
+            ls -lah
             exit 1
           fi
 
-          echo "APK FOUND:"
+      - name: Build APK
+        run: |
+          PROJECT_DIR=$(cat project_path.txt)
+
+          cd "$PROJECT_DIR"
+
+          echo "Building Android APK..."
+
+          ./gradlew clean assembleDebug --no-daemon
+
+      - name: Find APK
+        run: |
+          echo "Searching for APK..."
+
+          APK=$(find android_build -type f -name "*.apk" | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK not found"
+            exit 1
+          fi
+
+          echo "APK found:"
           echo "$APK"
 
-          echo "APK=$APK" >> "$GITHUB_ENV"
-
-      - name: Upload APK
+      - name: Upload KHAO GALI APK
         uses: actions/upload-artifact@v4
         with:
-          name: KHAO-GALI-APK-V10
-          path: ${{ env.APK }}
+          name: KHAO-GALI-APK-V11
+          path: android_build/**/*.apk
           if-no-files-found: error
