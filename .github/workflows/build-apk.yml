@@ -28,6 +28,8 @@ jobs:
       - name: Extract Android project
         run: |
           unzip -o KHAO_GALI_ANDROID_PROJECT.zip
+          echo "android.useAndroidX=true" > KHAO_GALI_ANDROID_PROJECT/gradle.properties
+          echo "android.enableJetifier=true" >> KHAO_GALI_ANDROID_PROJECT/gradle.properties
           cd KHAO_GALI_ANDROID_PROJECT
           gradle assembleDebug
 
