@@ -1,0 +1,60 @@
+name: Build KHAO GALI MASTER APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Find and extract Master App ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -type f -iname '*MASTER*APP*.zip' | head -1)
+
+          if [ -z "$ZIP" ]; then
+            echo "Master App ZIP not found"
+            exit 1
+          fi
+
+          mkdir -p master_project
+          unzip -q "$ZIP" -d master_project
+
+          TOP=$(find master_project -mindepth 1 -maxdepth 1 -type d | head -1)
+
+          if [ -n "$TOP" ] && [ -f "$TOP/settings.gradle" ]; then
+            mv "$TOP"/* master_project/ 2>/dev/null || true
+            mv "$TOP"/.[!.]* master_project/ 2>/dev/null || true
+            rmdir "$TOP" 2>/dev/null || true
+          fi
+
+          echo "Project files:"
+          find master_project -maxdepth 3 -type f | head -50
+
+      - name: Build Master APK
+        working-directory: master_project
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug --no-daemon
+          else
+            gradle assembleDebug --no-daemon
+          fi
+
+      - name: Upload Master APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KHAO-GALI-MASTER-APK
+          path: master_project/app/build/outputs/apk/debug/*.apk
