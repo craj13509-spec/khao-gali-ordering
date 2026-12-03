@@ -1,4 +1,4 @@
-name: Build KHAO GALI APK
+name: Build KHAO GALI APK V13
 
 on:
   workflow_dispatch:
@@ -11,116 +11,95 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.9
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Find V11 ZIP
+      - name: Find V13 ZIP
+        id: find_zip
+        shell: bash
         run: |
-          echo "Searching for V11 ZIP..."
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'KHAO_GALI_V13_PERFECT_FIT_PROJECT.zip' | head -n 1)
 
-          V11_ZIP=$(find . -maxdepth 1 -type f -iname '*V11*.zip' | head -n 1)
-
-          if [ -z "$V11_ZIP" ]; then
-            echo "ERROR: V11 ZIP not found"
-            ls -lah
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: V13 ZIP not found"
             exit 1
           fi
 
-          echo "V11 ZIP found:"
-          echo "$V11_ZIP"
+          echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+          echo "Found: $ZIP_FILE"
 
-          echo "$V11_ZIP" > v11_zip_path.txt
-
-      - name: Extract V11 Android project
+      - name: Extract V13 project
+        shell: bash
         run: |
-          rm -rf android_build
-          mkdir -p android_build
+          rm -rf v13_build
+          mkdir -p v13_build
 
-          V11_ZIP=$(cat v11_zip_path.txt)
+          unzip -q "${{ steps.find_zip.outputs.ZIP_FILE }}" -d v13_build
 
-          unzip -q "$V11_ZIP" -d android_build
-
-          echo "V11 extracted successfully"
-
-          find android_build -maxdepth 4 -type f | head -100
+          echo "Extracted files:"
+          find v13_build -maxdepth 3 -type f | head -100
 
       - name: Find Android project
+        id: project
+        shell: bash
         run: |
-          echo "Searching for Android project..."
-
-          PROJECT_DIR=$(find android_build -type f \
-            \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
-            -print -quit | xargs -r dirname)
+          PROJECT_DIR=$(find v13_build -type f -name 'settings.gradle' -o -name 'settings.gradle.kts' | head -n 1 | xargs -r dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
             echo "ERROR: Android project not found"
             exit 1
           fi
 
-          echo "Android project found:"
-          echo "$PROJECT_DIR"
-
-          echo "$PROJECT_DIR" > project_path.txt
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Android project: $PROJECT_DIR"
 
       - name: Enable AndroidX
+        shell: bash
         run: |
-          PROJECT_DIR=$(cat project_path.txt)
+          PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
 
-          touch "$PROJECT_DIR/gradle.properties"
+          {
+            echo "android.useAndroidX=true"
+            echo "android.enableJetifier=true"
+          } > "$PROJECT_DIR/gradle.properties"
 
-          echo "android.useAndroidX=true" >> "$PROJECT_DIR/gradle.properties"
-          echo "android.enableJetifier=true" >> "$PROJECT_DIR/gradle.properties"
-
-      - name: Check Android project
+      - name: Build V13 APK
+        shell: bash
         run: |
-          PROJECT_DIR=$(cat project_path.txt)
-
-          echo "Project files:"
-          ls -lah "$PROJECT_DIR"
-
-          echo "Gradle version:"
-          gradle --version
-
-      - name: Build APK
-        run: |
-          PROJECT_DIR=$(cat project_path.txt)
+          PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
 
           cd "$PROJECT_DIR"
 
-          echo "Starting KHAO GALI APK build..."
+          gradle clean :app:assembleDebug --no-daemon
 
-          gradle clean assembleDebug --no-daemon --stacktrace
-
-      - name: Find APK
+      - name: Check APK
+        shell: bash
         run: |
-          echo "Searching for APK..."
+          PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
 
-          APK=$(find android_build -type f -name "*.apk" | head -n 1)
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
-          if [ -z "$APK" ]; then
-            echo "ERROR: APK not found"
-            find android_build -type f | grep -E '\.(apk|aab)$' || true
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK was not generated"
             exit 1
           fi
 
-          echo "APK FOUND:"
-          echo "$APK"
+          ls -lh "$APK"
 
-      - name: Upload KHAO GALI APK V11
+      - name: Upload KHAO GALI V13 APK
         uses: actions/upload-artifact@v4
         with:
-          name: KHAO-GALI-APK-V11
-          path: android_build/**/*.apk
+          name: KHAO-GALI-APK-V13
+          path: ${{ steps.project.outputs.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
