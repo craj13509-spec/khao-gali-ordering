@@ -1,4 +1,4 @@
-name: Build KHAO GALI APK V17
+name: Build KHAO GALI APK V18
 
 on:
   workflow_dispatch:
@@ -21,43 +21,53 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Find V17 ZIP
+      - name: Find V18 ZIP
         id: find_zip
         shell: bash
         run: |
-          ZIP_FILE=$(find . -maxdepth 3 -type f -name "KHAO_GALI_V17_PHOTO_DETAILS_PROJECT.zip" | head -n 1)
+          ZIP_FILE=$(find . -type f \
+            -name "KHAO_GALI_V18_DAILY_REPORT_PROJECT.zip" \
+            | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: KHAO_GALI_V17_PHOTO_DETAILS_PROJECT.zip not found"
+            echo "ERROR: V18 ZIP not found"
             echo "Available ZIP files:"
-            find . -maxdepth 3 -type f -name "*.zip"
+            find . -type f -name "*.zip"
             exit 1
           fi
 
           echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_OUTPUT"
-          echo "Found: $ZIP_FILE"
+          echo "Found V18 ZIP: $ZIP_FILE"
 
-      - name: Extract V17 Project
+      - name: Extract V18 Project
         shell: bash
         run: |
-          rm -rf v17_build
-          mkdir -p v17_build
+          rm -rf v18_build
+          mkdir -p v18_build
 
-          unzip -q "${{ steps.find_zip.outputs.ZIP_FILE }}" -d v17_build
+          unzip -q "${{ steps.find_zip.outputs.ZIP_FILE }}" \
+            -d v18_build
 
-          echo "Extracted project:"
-          find v17_build -maxdepth 4 -type f | head -100
+          echo "V18 project extracted."
+
+          find v18_build -maxdepth 4 -type f \
+            | head -100
 
       - name: Find Android Project
         id: project
         shell: bash
         run: |
-          PROJECT_DIR=$(find v17_build -type f -name "settings.gradle" -o -name "settings.gradle.kts" | head -n 1 | xargs -r dirname)
+          PROJECT_DIR=$(find v18_build \
+            -type f \
+            -name "settings.gradle" \
+            -o -name "settings.gradle.kts" \
+            | head -n 1 \
+            | xargs -r dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
             echo "ERROR: Android project not found"
@@ -65,78 +75,81 @@ jobs:
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Android project: $PROJECT_DIR"
+
+          echo "Android project found at:"
+          echo "$PROJECT_DIR"
 
       - name: Enable AndroidX
         shell: bash
         run: |
           PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
 
-          echo "android.useAndroidX=true" > "$PROJECT_DIR/gradle.properties"
-          echo "android.enableJetifier=true" >> "$PROJECT_DIR/gradle.properties"
+          echo "android.useAndroidX=true" \
+            > "$PROJECT_DIR/gradle.properties"
 
-      - name: Set V17 Version
+          echo "android.enableJetifier=true" \
+            >> "$PROJECT_DIR/gradle.properties"
+
+      - name: Verify V18 Project
         shell: bash
         run: |
           PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
 
-          sed -i 's/versionCode[[:space:]]*[0-9]*/versionCode 17/' \
-            "$PROJECT_DIR/app/build.gradle" || true
-
-          sed -i 's/versionName[[:space:]]*"[^"]*"/versionName "17.0"/' \
-            "$PROJECT_DIR/app/build.gradle" || true
-
-          echo "Updated app version:"
-          grep -E "applicationId|versionCode|versionName" \
-            "$PROJECT_DIR/app/build.gradle" || true
-
-      - name: Check Gradle Project
-        shell: bash
-        run: |
-          PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
-
-          echo "Project files:"
+          echo "===== PROJECT ====="
           ls -la "$PROJECT_DIR"
 
-          echo "Gradle version:"
-          gradle --version
+          echo "===== APP ====="
+          ls -la "$PROJECT_DIR/app"
 
-      - name: Build V17 APK
+          echo "===== VERSION ====="
+          cat "$PROJECT_DIR/VERSION.txt" || true
+
+          echo "===== APPLICATION ID ====="
+          grep -E "applicationId|versionCode|versionName" \
+            "$PROJECT_DIR/app/build.gradle"
+
+      - name: Build V18 APK
         shell: bash
         run: |
           PROJECT_DIR="${{ steps.project.outputs.PROJECT_DIR }}"
 
           cd "$PROJECT_DIR"
 
-          gradle clean assembleDebug --no-daemon --stacktrace
+          gradle clean :app:assembleDebug \
+            --no-daemon \
+            --stacktrace
 
       - name: Find APK
         id: apk
         shell: bash
         run: |
-          APK_FILE=$(find "${{ steps.project.outputs.PROJECT_DIR }}/app/build/outputs/apk" \
-            -type f -name "*.apk" | head -n 1)
+          APK_FILE=$(find \
+            "${{ steps.project.outputs.PROJECT_DIR }}/app/build/outputs/apk" \
+            -type f \
+            -name "*.apk" \
+            | head -n 1)
 
           if [ -z "$APK_FILE" ]; then
-            echo "ERROR: APK not found"
+            echo "ERROR: APK was not generated"
             exit 1
           fi
 
           echo "APK_FILE=$APK_FILE" >> "$GITHUB_OUTPUT"
-          echo "APK found:"
+
+          echo "===== APK ====="
           ls -lh "$APK_FILE"
 
       - name: Rename APK
         shell: bash
         run: |
           cp "${{ steps.apk.outputs.APK_FILE }}" \
-            "KHAO-GALI-V17-PHOTO-DETAILS.apk"
+            "KHAO-GALI-V18-DAILY-REPORT.apk"
 
-          ls -lh "KHAO-GALI-V17-PHOTO-DETAILS.apk"
+          ls -lh "KHAO-GALI-V18-DAILY-REPORT.apk"
 
-      - name: Upload KHAO GALI V17 APK
+      - name: Upload V18 APK
         uses: actions/upload-artifact@v4
         with:
-          name: KHAO-GALI-V17-APK
-          path: KHAO-GALI-V17-PHOTO-DETAILS.apk
+          name: KHAO-GALI-V18-DAILY-REPORT-APK
+          path: KHAO-GALI-V18-DAILY-REPORT.apk
           if-no-files-found: error
