@@ -1,4 +1,4 @@
-name: Build KHAO GALI MASTER APK
+name: Build KHAO GALI MASTER NATIVE APK
 
 on:
   workflow_dispatch:
@@ -7,26 +7,24 @@ permissions:
   contents: read
 
 jobs:
-  build-master:
-    name: Build KHAO GALI MASTER
+  build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Setup Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle 8.10
-        uses: gradle/actions/setup-gradle@v6
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10'
 
-      - name: Create clean Android Master App
+      - name: Create clean native Android project
         shell: bash
         run: |
           set -e
@@ -43,7 +41,6 @@ jobs:
                   gradlePluginPortal()
               }
           }
-
           dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
               repositories {
@@ -51,7 +48,6 @@ jobs:
                   mavenCentral()
               }
           }
-
           rootProject.name = "KHAO-GALI-MASTER"
           include(":app")
           EOF
@@ -69,126 +65,31 @@ jobs:
           EOF
 
           cat > master-app/app/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application'
-          }
+          plugins { id 'com.android.application' }
+android { namespace 'com.khaogali.master'; compileSdk 35
+    defaultConfig { applicationId 'com.khaogali.master'; minSdk 24; targetSdk 35; versionCode 1; versionName '1.0' }
+}
+dependencies { implementation 'androidx.appcompat:appcompat:1.7.0'; implementation 'androidx.activity:activity:1.10.1' }
 
-          android {
-              namespace 'com.khaogali.master'
-              compileSdk 35
-
-              defaultConfig {
-                  applicationId 'com.khaogali.master'
-                  minSdk 24
-                  targetSdk 35
-                  versionCode 1
-                  versionName '1.0'
-              }
-          }
-
-          dependencies {
-              implementation 'androidx.appcompat:appcompat:1.7.0'
-              implementation 'androidx.activity:activity:1.10.1'
-              implementation 'androidx.webkit:webkit:1.12.1'
-          }
           EOF
 
-          cat > master-app/app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET"/>
+          echo 'PG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+PHVzZXMtcGVybWlzc2lvbiBhbmRyb2lkOm5hbWU9ImFuZHJvaWQucGVybWlzc2lvbi5JTlRFUk5FVCIvPjxhcHBsaWNhdGlvbiBhbmRyb2lkOmxhYmVsPSJLSEFPIEdBTEkgTUFTVEVSIiBhbmRyb2lkOnRoZW1lPSJAc3R5bGUvQXBwVGhlbWUiPjxhY3Rpdml0eSBhbmRyb2lkOm5hbWU9Ii5NYWluQWN0aXZpdHkiIGFuZHJvaWQ6ZXhwb3J0ZWQ9InRydWUiPjxpbnRlbnQtZmlsdGVyPjxhY3Rpb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLmludGVudC5hY3Rpb24uTUFJTiIvPjxjYXRlZ29yeSBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaW50ZW50LmNhdGVnb3J5LkxBVU5DSEVSIi8+PC9pbnRlbnQtZmlsdGVyPjwvYWN0aXZpdHk+PC9hcHBsaWNhdGlvbj48L21hbmlmZXN0Pgo=' | base64 -d > master-app/app/src/main/AndroidManifest.xml
+          echo 'PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz48TGluZWFyTGF5b3V0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCIgYW5kcm9pZDppZD0iQCtpZC9yb290IiBhbmRyb2lkOm9yaWVudGF0aW9uPSJ2ZXJ0aWNhbCIgYW5kcm9pZDpsYXlvdXRfd2lkdGg9Im1hdGNoX3BhcmVudCIgYW5kcm9pZDpsYXlvdXRfaGVpZ2h0PSJtYXRjaF9wYXJlbnQiIGFuZHJvaWQ6YmFja2dyb3VuZD0iI0Y1RjdGQSIvPgo=' | base64 -d > master-app/app/src/main/res/layout/activity_main.xml
+          echo 'PHJlc291cmNlcz48c3R5bGUgbmFtZT0iQXBwVGhlbWUiIHBhcmVudD0iVGhlbWUuQXBwQ29tcGF0LkxpZ2h0Lk5vQWN0aW9uQmFyIj48aXRlbSBuYW1lPSJhbmRyb2lkOmZvbnRGYW1pbHkiPnNhbnM8L2l0ZW0+PGl0ZW0gbmFtZT0iYW5kcm9pZDpjb2xvckFjY2VudCI+I0M2MjgyODwvaXRlbT48aXRlbSBuYW1lPSJhbmRyb2lkOnN0YXR1c0JhckNvbG9yIj4jMEYxNzJBPC9pdGVtPjxpdGVtIG5hbWU9ImFuZHJvaWQ6bmF2aWdhdGlvbkJhckNvbG9yIj4jMEYxNzJBPC9pdGVtPjwvc3R5bGU+PC9yZXNvdXJjZXM+Cg==' | base64 -d > master-app/app/src/main/res/values/styles.xml
+          echo 'cGFja2FnZSBjb20ua2hhb2dhbGkubWFzdGVyOwoKaW1wb3J0IGFuZHJvaWQuYXBwLio7aW1wb3J0IGFuZHJvaWQub3MuKjtpbXBvcnQgYW5kcm9pZC5jb250ZW50Lio7aW1wb3J0IGFuZHJvaWQuZ3JhcGhpY3MuQ29sb3I7aW1wb3J0IGFuZHJvaWQudGV4dC5JbnB1dFR5cGU7aW1wb3J0IGFuZHJvaWQudmlldy4qO2ltcG9ydCBhbmRyb2lkLndpZGdldC4qO2ltcG9ydCBvcmcuanNvbi4qO2ltcG9ydCBqYXZhLmlvLio7aW1wb3J0IGphdmEubmV0Lio7aW1wb3J0IGphdmEubmlvLmNoYXJzZXQuU3RhbmRhcmRDaGFyc2V0cztpbXBvcnQgamF2YS51dGlsLio7aW1wb3J0IGphdmEudXRpbC5jb25jdXJyZW50Lio7CgpwdWJsaWMgY2xhc3MgTWFpbkFjdGl2aXR5IGV4dGVuZHMgQWN0aXZpdHl7CiBzdGF0aWMgZmluYWwgU3RyaW5nIEJBU0U9Imh0dHBzOi8va2hhby1nYWxpLW9yZGVyaW5nLm9ucmVuZGVyLmNvbSI7IEV4ZWN1dG9yU2VydmljZSBleD1FeGVjdXRvcnMubmV3U2luZ2xlVGhyZWFkRXhlY3V0b3IoKTsgTGluZWFyTGF5b3V0IHJvb3QsY29udGVudDsgU3RyaW5nIHBpbjsgU2hhcmVkUHJlZmVyZW5jZXMgc3A7CiBpbnQgZHAoaW50IG4pe3JldHVybiAoaW50KShuKmdldFJlc291cmNlcygpLmdldERpc3BsYXlNZXRyaWNzKCkuZGVuc2l0eSsuNWYpO30gVGV4dFZpZXcgdChTdHJpbmcgcyxpbnQgeil7VGV4dFZpZXcgdj1uZXcgVGV4dFZpZXcodGhpcyk7di5zZXRUZXh0KHMpO3Yuc2V0VGV4dFNpemUoeik7di5zZXRUZXh0Q29sb3IoQ29sb3IucmdiKDE1LDIzLDQyKSk7di5zZXRQYWRkaW5nKGRwKDEwKSxkcCg4KSxkcCgxMCksZHAoOCkpO3JldHVybiB2O30gQnV0dG9uIGIoU3RyaW5nIHMpe0J1dHRvbiB4PW5ldyBCdXR0b24odGhpcyk7eC5zZXRUZXh0KHMpO3guc2V0QWxsQ2FwcyhmYWxzZSk7cmV0dXJuIHg7fSBFZGl0VGV4dCBlKFN0cmluZyBoKXtFZGl0VGV4dCB4PW5ldyBFZGl0VGV4dCh0aGlzKTt4LnNldEhpbnQoaCk7eC5zZXRQYWRkaW5nKGRwKDEwKSxkcCg1KSxkcCgxMCksZHAoNSkpO3JldHVybiB4O30KIHB1YmxpYyB2b2lkIG9uQ3JlYXRlKEJ1bmRsZSB4KXtzdXBlci5vbkNyZWF0ZSh4KTtzcD1nZXRTaGFyZWRQcmVmZXJlbmNlcygibWFzdGVyIiwwKTtwaW49c3AuZ2V0U3RyaW5nKCJwaW4iLCIiKTtpZihwaW4uaXNFbXB0eSgpKWxvZ2luKCk7ZWxzZSBob21lKCk7fQogdm9pZCBsb2dpbigpe3Jvb3Q9bmV3IExpbmVhckxheW91dCh0aGlzKTtyb290LnNldE9yaWVudGF0aW9uKExpbmVhckxheW91dC5WRVJUSUNBTCk7cm9vdC5zZXRQYWRkaW5nKGRwKDI1KSxkcCg3MCksZHAoMjUpLGRwKDIwKSk7cm9vdC5zZXRHcmF2aXR5KEdyYXZpdHkuQ0VOVEVSX0hPUklaT05UQUwpO1RleHRWaWV3IGE9dCgiS0hBTyBHQUxJIiwzMik7YS5zZXRUZXh0Q29sb3IoQ29sb3IucmdiKDE5OCw0MCw0MCkpO3Jvb3QuYWRkVmlldyhhKTtyb290LmFkZFZpZXcodCgiTUFTVEVSIEFQUCIsMTgpKTtFZGl0VGV4dCBwPWUoIkFkbWluIFBJTiIpO3Auc2V0SW5wdXRUeXBlKElucHV0VHlwZS5UWVBFX0NMQVNTX05VTUJFUnxJbnB1dFR5cGUuVFlQRV9OVU1CRVJfVkFSSUFUSU9OX1BBU1NXT1JEKTtyb290LmFkZFZpZXcocCxuZXcgTGluZWFyTGF5b3V0LkxheW91dFBhcmFtcygtMSxkcCg1NSkpKTtCdXR0b24gbD1iKCJMb2dpbiIpO3Jvb3QuYWRkVmlldyhsLG5ldyBMaW5lYXJMYXlvdXQuTGF5b3V0UGFyYW1zKC0xLGRwKDU1KSkpO2wuc2V0T25DbGlja0xpc3RlbmVyKHYtPntTdHJpbmcgcT1wLmdldFRleHQoKS50b1N0cmluZygpLnRyaW0oKTthcGkoIi9hcGkvc2V0dGluZ3MiLCJHRVQiLHEsbnVsbCxyLT57aWYoci5jb2RlPT0yMDApe3Bpbj1xO3NwLmVkaXQoKS5wdXRTdHJpbmcoInBpbiIscSkuYXBwbHkoKTtob21lKCk7fWVsc2UgdG9hc3QoIldyb25nIFBJTiIpO30pO30pO3NldENvbnRlbnRWaWV3KHJvb3QpO30KIHZvaWQgaG9tZSgpe3Jvb3Q9bmV3IExpbmVhckxheW91dCh0aGlzKTtyb290LnNldE9yaWVudGF0aW9uKExpbmVhckxheW91dC5WRVJUSUNBTCk7TGluZWFyTGF5b3V0IGhlYWQ9bmV3IExpbmVhckxheW91dCh0aGlzKTtoZWFkLnNldFBhZGRpbmcoZHAoOCksZHAoNSksZHAoOCksZHAoNSkpO2hlYWQuc2V0QmFja2dyb3VuZENvbG9yKENvbG9yLnJnYigxNSwyMyw0MikpO1RleHRWaWV3IGg9dCgiS0hBTyBHQUxJIE1BU1RFUiIsMjApO2guc2V0VGV4dENvbG9yKENvbG9yLldISVRFKTtoZWFkLmFkZFZpZXcoaCxuZXcgTGluZWFyTGF5b3V0LkxheW91dFBhcmFtcygwLGRwKDU1KSwxKSk7QnV0dG9uIGxvPWIoIkxvZ291dCIpO2hlYWQuYWRkVmlldyhsbyxuZXcgTGluZWFyTGF5b3V0LkxheW91dFBhcmFtcyhkcCg4NSksZHAoNTUpKSk7bG8uc2V0T25DbGlja0xpc3RlbmVyKHYtPntzcC5lZGl0KCkuY2xlYXIoKS5hcHBseSgpO2xvZ2luKCk7fSk7cm9vdC5hZGRWaWV3KGhlYWQpO0xpbmVhckxheW91dCBuYXY9bmV3IExpbmVhckxheW91dCh0aGlzKTtmb3IoU3RyaW5nIG46bmV3IFN0cmluZ1tdeyJEYXNoYm9hcmQiLCJPcmRlcnMiLCJNZW51IiwiUmVwb3J0cyIsIlNldHRpbmdzIn0pe0J1dHRvbiBxPWIobik7bmF2LmFkZFZpZXcocSxuZXcgTGluZWFyTGF5b3V0LkxheW91dFBhcmFtcygwLGRwKDUyKSwxKSk7cS5zZXRPbkNsaWNrTGlzdGVuZXIodi0+cGFnZShuKSk7fXJvb3QuYWRkVmlldyhuYXYpO1Njcm9sbFZpZXcgc3Y9bmV3IFNjcm9sbFZpZXcodGhpcyk7Y29udGVudD1uZXcgTGluZWFyTGF5b3V0KHRoaXMpO2NvbnRlbnQuc2V0T3JpZW50YXRpb24oTGluZWFyTGF5b3V0LlZFUlRJQ0FMKTtjb250ZW50LnNldFBhZGRpbmcoZHAoMTApLGRwKDEwKSxkcCgxMCksZHAoNTApKTtzdi5hZGRWaWV3KGNvbnRlbnQpO3Jvb3QuYWRkVmlldyhzdixuZXcgTGluZWFyTGF5b3V0LkxheW91dFBhcmFtcygtMSwwLDEpKTtzZXRDb250ZW50Vmlldyhyb290KTtwYWdlKCJEYXNoYm9hcmQiKTt9CiB2b2lkIHBhZ2UoU3RyaW5nIG4pe2NvbnRlbnQucmVtb3ZlQWxsVmlld3MoKTtpZihuLmVxdWFscygiRGFzaGJvYXJkIikpZGFzaGJvYXJkKCk7ZWxzZSBpZihuLmVxdWFscygiT3JkZXJzIikpb3JkZXJzKCk7ZWxzZSBpZihuLmVxdWFscygiTWVudSIpKW1lbnUoKTtlbHNlIGlmKG4uZXF1YWxzKCJSZXBvcnRzIikpcmVwb3J0cygpO2Vsc2Ugc2V0dGluZ3MoKTt9CiB2b2lkIGRhc2hib2FyZCgpe2NvbnRlbnQuYWRkVmlldyh0KCJEYXNoYm9hcmQiLDI2KSk7VGV4dFZpZXcgbz10KCJMb2FkaW5nLi4uIiwxNyk7Y29udGVudC5hZGRWaWV3KG8pO2FwaSgiL2FwaS9vcmRlcnMiLCJHRVQiLHBpbixudWxsLHItPntpZihyLmNvZGUhPTIwMCl7by5zZXRUZXh0KCJVbmFibGUgdG8gbG9hZCBkYXNoYm9hcmQiKTtyZXR1cm47fXRyeXtKU09OQXJyYXkgYT1uZXcgSlNPTkFycmF5KHIuYm9keSk7aW50IHBlbmRpbmc9MCxyZWFkeT0wO2RvdWJsZSBzYWxlcz0wO2ZvcihpbnQgaT0wO2k8YS5sZW5ndGgoKTtpKyspe0pTT05PYmplY3QgcT1hLmdldEpTT05PYmplY3QoaSk7U3RyaW5nIHM9cS5vcHRTdHJpbmcoInN0YXR1cyIpO2lmKCFzLmVxdWFscygiU0VSVkVEIikmJiFzLmVxdWFscygiQ0FOQ0VMTEVEIikpcGVuZGluZysrO2lmKHMuZXF1YWxzKCJSRUFEWSIpKXJlYWR5Kys7c2FsZXMrPXEub3B0RG91YmxlKCJ0b3RhbCIpO31vLnNldFRleHQoIlRvdGFsIE9yZGVyczogIithLmxlbmd0aCgpKyJcblBlbmRpbmc6ICIrcGVuZGluZysiXG5SZWFkeTogIityZWFkeSsiXG5PcmRlciBWYWx1ZTog4oK5IitTdHJpbmcuZm9ybWF0KExvY2FsZS5VUywiJS4yZiIsc2FsZXMpKTt9Y2F0Y2goRXhjZXB0aW9uIHope28uc2V0VGV4dCgiRGFzaGJvYXJkIGRhdGEgZXJyb3IiKTt9fSk7QnV0dG9uIHI9YigiUmVmcmVzaCIpO2NvbnRlbnQuYWRkVmlldyhyKTtyLnNldE9uQ2xpY2tMaXN0ZW5lcih2LT5kYXNoYm9hcmQoKSk7fQogdm9pZCBvcmRlcnMoKXtjb250ZW50LmFkZFZpZXcodCgiTGl2ZSBPcmRlcnMiLDI2KSk7TGluZWFyTGF5b3V0IGxpc3Q9bmV3IExpbmVhckxheW91dCh0aGlzKTtsaXN0LnNldE9yaWVudGF0aW9uKExpbmVhckxheW91dC5WRVJUSUNBTCk7Y29udGVudC5hZGRWaWV3KGxpc3QpO2xvYWRPcmRlcnMobGlzdCk7fQogdm9pZCBsb2FkT3JkZXJzKExpbmVhckxheW91dCBsaXN0KXthcGkoIi9hcGkvb3JkZXJzIiwiR0VUIixwaW4sbnVsbCxyLT57aWYoci5jb2RlIT0yMDApe2xpc3QuYWRkVmlldyh0KCJVbmFibGUgdG8gbG9hZCBvcmRlcnMiLDE2KSk7cmV0dXJuO310cnl7SlNPTkFycmF5IGE9bmV3IEpTT05BcnJheShyLmJvZHkpO2lmKGEubGVuZ3RoKCk9PTApe2xpc3QuYWRkVmlldyh0KCJObyBvcmRlcnMiLDE4KSk7cmV0dXJuO31mb3IoaW50IGk9MDtpPGEubGVuZ3RoKCk7aSsrKXtKU09OT2JqZWN0IHE9YS5nZXRKU09OT2JqZWN0KGkpO0xpbmVhckxheW91dCBjPW5ldyBMaW5lYXJMYXlvdXQodGhpcyk7Yy5zZXRPcmllbnRhdGlvbihMaW5lYXJMYXlvdXQuVkVSVElDQUwpO2Muc2V0UGFkZGluZyhkcCgxMCksZHAoOCksZHAoMTApLGRwKDgpKTtjLnNldEJhY2tncm91bmRDb2xvcihDb2xvci5XSElURSk7Yy5hZGRWaWV3KHQoIiMiK3Eub3B0SW50KCJpZCIpKyIg4oCiIFRhYmxlICIrcS5vcHRTdHJpbmcoInRhYmxlX25vIikrIiDigKIgIitxLm9wdFN0cmluZygic3RhdHVzIiksMTgpKTtjLmFkZFZpZXcodChxLm9wdFN0cmluZygiY3VzdG9tZXJfbmFtZSIpKyIgICIrcS5vcHRTdHJpbmcoInBob25lIiksMTMpKTtKU09OQXJyYXkgaXQ9cS5vcHRKU09OQXJyYXkoIml0ZW1zIik7U3RyaW5nQnVpbGRlciBzPW5ldyBTdHJpbmdCdWlsZGVyKCk7aWYoaXQhPW51bGwpZm9yKGludCBqPTA7ajxpdC5sZW5ndGgoKTtqKyspe0pTT05PYmplY3QgeD1pdC5nZXRKU09OT2JqZWN0KGopO3MuYXBwZW5kKHgub3B0U3RyaW5nKCJuYW1lIikpLmFwcGVuZCgiIMOXICIpLmFwcGVuZCh4Lm9wdEludCgicXR5IikpLmFwcGVuZCgiXG4iKTt9Yy5hZGRWaWV3KHQocysiVG90YWwg4oK5IitxLm9wdERvdWJsZSgidG90YWwiKSwxNCkpO0xpbmVhckxheW91dCBhMj1uZXcgTGluZWFyTGF5b3V0KHRoaXMpO2ZvcihTdHJpbmcgc3Q6bmV3IFN0cmluZ1tdeyJBQ0NFUFRFRCIsIlBSRVBBUklORyIsIlJFQURZIiwiU0VSVkVEIiwiQ0FOQ0VMTEVEIn0pe0J1dHRvbiB6PWIoc3QpO2EyLmFkZFZpZXcoeixuZXcgTGluZWFyTGF5b3V0LkxheW91dFBhcmFtcygwLGRwKDQ2KSwxKSk7ei5zZXRPbkNsaWNrTGlzdGVuZXIodi0+c2V0U3RhdHVzKHEub3B0SW50KCJpZCIpLHN0LGxpc3QpKTt9Yy5hZGRWaWV3KGEyKTtMaW5lYXJMYXlvdXQuTGF5b3V0UGFyYW1zIGNwPW5ldyBMaW5lYXJMYXlvdXQuTGF5b3V0UGFyYW1zKC0xLC0yKTtjcC5zZXRNYXJnaW5zKDAsMCwwLGRwKDEwKSk7bGlzdC5hZGRWaWV3KGMsY3ApO319Y2F0Y2goRXhjZXB0aW9uIHope2xpc3QuYWRkVmlldyh0KCJPcmRlciBkYXRhIGVycm9yIiwxNCkpO319KTt9CiB2b2lkIHNldFN0YXR1cyhpbnQgaWQsU3RyaW5nIHN0LExpbmVhckxheW91dCBsaXN0KXt0cnl7SlNPTk9iamVjdCBqPW5ldyBKU09OT2JqZWN0KCk7ai5wdXQoInN0YXR1cyIsc3QpO2FwaSgiL2FwaS9vcmRlcnMvIitpZCwiUEFUQ0giLHBpbixqLnRvU3RyaW5nKCksci0+e2lmKHIuY29kZT09MjAwKXtsaXN0LnJlbW92ZUFsbFZpZXdzKCk7bG9hZE9yZGVycyhsaXN0KTt9ZWxzZSB0b2FzdCgiVXBkYXRlIGZhaWxlZCIpO30pO31jYXRjaChFeGNlcHRpb24gZSl7fX0KIHZvaWQgbWVudSgpe2NvbnRlbnQuYWRkVmlldyh0KCJNZW51IE1hbmFnZW1lbnQiLDI2KSk7QnV0dG9uIGFkZD1iKCIrIEFkZCBOZXcgSXRlbSIpO2NvbnRlbnQuYWRkVmlldyhhZGQpO2FkZC5zZXRPbkNsaWNrTGlzdGVuZXIodi0+ZWRpdG9yKG51bGwpKTtMaW5lYXJMYXlvdXQgbGlzdD1uZXcgTGluZWFyTGF5b3V0KHRoaXMpO2xpc3Quc2V0T3JpZW50YXRpb24oTGluZWFyTGF5b3V0LlZFUlRJQ0FMKTtjb250ZW50LmFkZFZpZXcobGlzdCk7YXBpKCIvYXBpL21lbnUiLCJHRVQiLHBpbixudWxsLHItPnt0cnl7SlNPTkFycmF5IGE9bmV3IEpTT05BcnJheShyLmJvZHkpO2ZvcihpbnQgaT0wO2k8YS5sZW5ndGgoKTtpKyspe0pTT05PYmplY3QgcT1hLmdldEpTT05PYmplY3QoaSk7TGluZWFyTGF5b3V0IGM9bmV3IExpbmVhckxheW91dCh0aGlzKTtjLnNldE9yaWVudGF0aW9uKExpbmVhckxheW91dC5WRVJUSUNBTCk7Yy5zZXRQYWRkaW5nKGRwKDgpLGRwKDYpLGRwKDgpLGRwKDYpKTtjLnNldEJhY2tncm91bmRDb2xvcihDb2xvci5XSElURSk7Yy5hZGRWaWV3KHQocS5vcHRTdHJpbmcoIm5hbWUiKSsiICDigrkiK3Eub3B0RG91YmxlKCJwcmljZSIpLDE2KSk7Yy5hZGRWaWV3KHQocS5vcHRTdHJpbmcoImNhdGVnb3J5IikrIiDigKIgIisocS5vcHRCb29sZWFuKCJhdmFpbGFibGUiLHRydWUpPyJBdmFpbGFibGUiOiJPVVQgT0YgU1RPQ0siKSwxMikpO0J1dHRvbiBlZD1iKCJFZGl0Iik7Yy5hZGRWaWV3KGVkKTtlZC5zZXRPbkNsaWNrTGlzdGVuZXIodi0+ZWRpdG9yKHEpKTtsaXN0LmFkZFZpZXcoYyk7fX1jYXRjaChFeGNlcHRpb24gZSl7bGlzdC5hZGRWaWV3KHQoIk1lbnUgbG9hZCBlcnJvciIsMTQpKTt9fSk7fQogdm9pZCBlZGl0b3IoSlNPTk9iamVjdCBvbGQpe0xpbmVhckxheW91dCBib3g9bmV3IExpbmVhckxheW91dCh0aGlzKTtib3guc2V0T3JpZW50YXRpb24oTGluZWFyTGF5b3V0LlZFUlRJQ0FMKTtFZGl0VGV4dCBpZD1lKCJJRCAvIEV4aXN0aW5nIE5hbWUiKSxuYW1lPWUoIkl0ZW0gTmFtZSIpLGNhdD1lKCJDYXRlZ29yeSIpLHByaWNlPWUoIlByaWNlIiksZGVzYz1lKCJEZXNjcmlwdGlvbiIpLGltZz1lKCJJbWFnZSBVUkwiKTtpZihvbGQhPW51bGwpe2lkLnNldFRleHQob2xkLm9wdFN0cmluZygiaWQiLG9sZC5vcHRTdHJpbmcoIm5hbWUiKSkpO25hbWUuc2V0VGV4dChvbGQub3B0U3RyaW5nKCJuYW1lIikpO2NhdC5zZXRUZXh0KG9sZC5vcHRTdHJpbmcoImNhdGVnb3J5IikpO3ByaWNlLnNldFRleHQoU3RyaW5nLnZhbHVlT2Yob2xkLm9wdERvdWJsZSgicHJpY2UiKSkpO2Rlc2Muc2V0VGV4dChvbGQub3B0U3RyaW5nKCJkZXNjcmlwdGlvbiIpKTtpbWcuc2V0VGV4dChvbGQub3B0U3RyaW5nKCJpbWFnZV91cmwiKSk7fWZvcihFZGl0VGV4dCB4Om5ldyBFZGl0VGV4dFtde2lkLG5hbWUsY2F0LHByaWNlLGRlc2MsaW1nfSlib3guYWRkVmlldyh4KTtCdXR0b24gc2F2ZT1iKCJTYXZlIik7Ym94LmFkZFZpZXcoc2F2ZSk7QnV0dG9uIGRlbD1iKCJEZWxldGUiKTtib3guYWRkVmlldyhkZWwpO0FsZXJ0RGlhbG9nIGQ9bmV3IEFsZXJ0RGlhbG9nLkJ1aWxkZXIodGhpcykuc2V0VGl0bGUob2xkPT1udWxsPyJBZGQgTWVudSBJdGVtIjoiRWRpdCBNZW51IEl0ZW0iKS5zZXRWaWV3KGJveCkuY3JlYXRlKCk7c2F2ZS5zZXRPbkNsaWNrTGlzdGVuZXIodi0+e3RyeXtKU09OT2JqZWN0IGo9bmV3IEpTT05PYmplY3QoKTtqLnB1dCgiaWQiLGlkLmdldFRleHQoKS50b1N0cmluZygpKTtqLnB1dCgibmFtZSIsbmFtZS5nZXRUZXh0KCkudG9TdHJpbmcoKSk7ai5wdXQoImNhdGVnb3J5IixjYXQuZ2V0VGV4dCgpLnRvU3RyaW5nKCkpO2oucHV0KCJwcmljZSIsRG91YmxlLnBhcnNlRG91YmxlKHByaWNlLmdldFRleHQoKS50b1N0cmluZygpKSk7ai5wdXQoImRlc2NyaXB0aW9uIixkZXNjLmdldFRleHQoKS50b1N0cmluZygpKTtqLnB1dCgiaW1hZ2VfdXJsIixpbWcuZ2V0VGV4dCgpLnRvU3RyaW5nKCkpO2FwaSgiL2FwaS9tZW51L2l0ZW0iLCJQT1NUIixwaW4sai50b1N0cmluZygpLHItPntpZihyLmNvZGU9PTIwMCl7ZC5kaXNtaXNzKCk7cGFnZSgiTWVudSIpO31lbHNlIHRvYXN0KCJTYXZlIGZhaWxlZDogIityLmJvZHkpO30pO31jYXRjaChFeGNlcHRpb24geil7dG9hc3QoIkNoZWNrIHByaWNlL2RldGFpbHMiKTt9fSk7ZGVsLnNldE9uQ2xpY2tMaXN0ZW5lcih2LT57aWYob2xkPT1udWxsKXtkLmRpc21pc3MoKTtyZXR1cm47fXRyeXtKU09OT2JqZWN0IGo9bmV3IEpTT05PYmplY3QoKTtqLnB1dCgiaWQiLGlkLmdldFRleHQoKS50b1N0cmluZygpKTthcGkoIi9hcGkvbWVudS9pdGVtIiwiREVMRVRFIixwaW4sai50b1N0cmluZygpLHItPntpZihyLmNvZGU9PTIwMCl7ZC5kaXNtaXNzKCk7cGFnZSgiTWVudSIpO31lbHNlIHRvYXN0KCJEZWxldGUgZmFpbGVkIik7fSk7fWNhdGNoKEV4Y2VwdGlvbiB6KXt9fSk7ZC5zaG93KCk7fQogdm9pZCByZXBvcnRzKCl7Y29udGVudC5hZGRWaWV3KHQoIlJlcG9ydHMiLDI2KSk7QnV0dG9uIHE9YigiTG9hZCBUb2RheSdzIFJlcG9ydCIpO2NvbnRlbnQuYWRkVmlldyhxKTtUZXh0VmlldyBvdXQ9dCgiIiwxNCk7Y29udGVudC5hZGRWaWV3KG91dCk7cS5zZXRPbkNsaWNrTGlzdGVuZXIodi0+YXBpKCIvYXBpL3JlcG9ydHMvZGFpbHkiLCJHRVQiLHBpbixudWxsLHItPm91dC5zZXRUZXh0KHIuY29kZT09MjAwP3IuYm9keToiUmVwb3J0IGZhaWxlZCIpKSk7fQogdm9pZCBzZXR0aW5ncygpe2NvbnRlbnQuYWRkVmlldyh0KCJSZXN0YXVyYW50IFNldHRpbmdzIiwyNikpO0VkaXRUZXh0IG49ZSgiUmVzdGF1cmFudCBOYW1lIikscz1lKCJTdWJ0aXRsZSAvIEFkZHJlc3MiKSxsPWUoIkxvZ28gVVJMIikscD1lKCJQcmltYXJ5IENvbG9yIiksYT1lKCJBY2NlbnQgQ29sb3IiKTtmb3IoRWRpdFRleHQgeDpuZXcgRWRpdFRleHRbXXtuLHMsbCxwLGF9KWNvbnRlbnQuYWRkVmlldyh4KTthcGkoIi9hcGkvc2V0dGluZ3MiLCJHRVQiLHBpbixudWxsLHItPnt0cnl7SlNPTk9iamVjdCBqPW5ldyBKU09OT2JqZWN0KHIuYm9keSk7bi5zZXRUZXh0KGoub3B0U3RyaW5nKCJyZXN0YXVyYW50X25hbWUiKSk7cy5zZXRUZXh0KGoub3B0U3RyaW5nKCJzdWJ0aXRsZSIpKTtsLnNldFRleHQoai5vcHRTdHJpbmcoImxvZ29fdXJsIikpO3Auc2V0VGV4dChqLm9wdFN0cmluZygicHJpbWFyeSIpKTthLnNldFRleHQoai5vcHRTdHJpbmcoImFjY2VudCIpKTt9Y2F0Y2goRXhjZXB0aW9uIHope319KTtCdXR0b24gc2F2ZT1iKCJTYXZlIFNldHRpbmdzIik7Y29udGVudC5hZGRWaWV3KHNhdmUpO3NhdmUuc2V0T25DbGlja0xpc3RlbmVyKHYtPnt0cnl7SlNPTk9iamVjdCBqPW5ldyBKU09OT2JqZWN0KCk7ai5wdXQoInJlc3RhdXJhbnRfbmFtZSIsbi5nZXRUZXh0KCkudG9TdHJpbmcoKSk7ai5wdXQoInN1YnRpdGxlIixzLmdldFRleHQoKS50b1N0cmluZygpKTtqLnB1dCgibG9nb191cmwiLGwuZ2V0VGV4dCgpLnRvU3RyaW5nKCkpO2oucHV0KCJwcmltYXJ5IixwLmdldFRleHQoKS50b1N0cmluZygpKTtqLnB1dCgiYWNjZW50IixhLmdldFRleHQoKS50b1N0cmluZygpKTthcGkoIi9hcGkvc2V0dGluZ3MiLCJQT1NUIixwaW4sai50b1N0cmluZygpLHItPnRvYXN0KHIuY29kZT09MjAwPyJTZXR0aW5ncyBzYXZlZCI6IlNhdmUgZmFpbGVkIikpO31jYXRjaChFeGNlcHRpb24geil7fX0pO30KIHZvaWQgYXBpKFN0cmluZyBwYXRoLFN0cmluZyBtZXRob2QsU3RyaW5nIHAsU3RyaW5nIGJvZHksQ0IgY2Ipe2V4LmV4ZWN1dGUoKCktPnt0cnl7SHR0cFVSTENvbm5lY3Rpb24gYz0oSHR0cFVSTENvbm5lY3Rpb24pbmV3IFVSTChCQVNFK3BhdGgpLm9wZW5Db25uZWN0aW9uKCk7Yy5zZXRSZXF1ZXN0TWV0aG9kKG1ldGhvZCk7Yy5zZXRDb25uZWN0VGltZW91dCgxNTAwMCk7Yy5zZXRSZWFkVGltZW91dCgyMDAwMCk7Yy5zZXRSZXF1ZXN0UHJvcGVydHkoIlgtQWRtaW4tUElOIixwKTtjLnNldFJlcXVlc3RQcm9wZXJ0eSgiQ29udGVudC1UeXBlIiwiYXBwbGljYXRpb24vanNvbiIpO2lmKGJvZHkhPW51bGwpe2Muc2V0RG9PdXRwdXQodHJ1ZSk7dHJ5KE91dHB1dFN0cmVhbSBvPWMuZ2V0T3V0cHV0U3RyZWFtKCkpe28ud3JpdGUoYm9keS5nZXRCeXRlcyhTdGFuZGFyZENoYXJzZXRzLlVURl84KSk7fX1pbnQgY29kZT1jLmdldFJlc3BvbnNlQ29kZSgpO0lucHV0U3RyZWFtIGluPWNvZGU+PTQwMD9jLmdldEVycm9yU3RyZWFtKCk6Yy5nZXRJbnB1dFN0cmVhbSgpO1N0cmluZyBzPSIiO2lmKGluIT1udWxsKXtCdWZmZXJlZFJlYWRlciBicj1uZXcgQnVmZmVyZWRSZWFkZXIobmV3IElucHV0U3RyZWFtUmVhZGVyKGluLFN0YW5kYXJkQ2hhcnNldHMuVVRGXzgpKTtTdHJpbmcgejtTdHJpbmdCdWlsZGVyIHE9bmV3IFN0cmluZ0J1aWxkZXIoKTt3aGlsZSgoej1ici5yZWFkTGluZSgpKSE9bnVsbClxLmFwcGVuZCh6KTtzPXEudG9TdHJpbmcoKTt9U3RyaW5nIGY9cztydW5PblVpVGhyZWFkKCgpLT5jYi5kb25lKG5ldyBSKGNvZGUsZikpKTt9Y2F0Y2goRXhjZXB0aW9uIHope3J1bk9uVWlUaHJlYWQoKCktPmNiLmRvbmUobmV3IFIoMCx6LnRvU3RyaW5nKCkpKSk7fX0pO30KIGludGVyZmFjZSBDQnt2b2lkIGRvbmUoUiByKTt9c3RhdGljIGNsYXNzIFJ7aW50IGNvZGU7U3RyaW5nIGJvZHk7UihpbnQgYyxTdHJpbmcgYil7Y29kZT1jO2JvZHk9Yjt9fXZvaWQgdG9hc3QoU3RyaW5nIHMpe1RvYXN0Lm1ha2VUZXh0KHRoaXMscyxUb2FzdC5MRU5HVEhfU0hPUlQpLnNob3coKTt9Cn0K' | base64 -d > master-app/app/src/main/java/com/khaogali/master/MainActivity.java
 
-              <application
-                  android:allowBackup="true"
-                  android:label="KHAO GALI MASTER"
-                  android:theme="@style/AppTheme"
-                  android:usesCleartextTraffic="true">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
-          cat > master-app/app/src/main/res/values/styles.xml <<'EOF'
-          <resources>
-              <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
-                  <item name="android:fontFamily">sans</item>
-                  <item name="android:colorAccent">#C62828</item>
-              </style>
-          </resources>
-          EOF
-
-          cat > master-app/app/src/main/res/layout/activity_main.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <WebView xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/webview"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent" />
-          EOF
-
-          cat > master-app/app/src/main/java/com/khaogali/master/MainActivity.java <<'EOF'
-          package com.khaogali.master;
-
-          import android.os.Bundle;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import androidx.appcompat.app.AppCompatActivity;
-
-          public class MainActivity extends AppCompatActivity {
-              private WebView webView;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  setContentView(R.layout.activity_main);
-
-                  webView = findViewById(R.id.webview);
-                  WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  settings.setDatabaseEnabled(true);
-                  settings.setSupportZoom(false);
-                  settings.setBuiltInZoomControls(false);
-                  settings.setDisplayZoomControls(false);
-
-                  webView.setWebViewClient(new WebViewClient());
-                  webView.loadUrl("https://khao-gali-ordering.onrender.com/admin");
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (webView.canGoBack()) {
-                      webView.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
-              }
-          }
-          EOF
-
-      - name: Build debug APK
+      - name: Build real APK
         working-directory: master-app
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Verify APK
-        shell: bash
         run: |
-          set -e
-          APK="master-app/app/build/outputs/apk/debug/app-debug.apk"
-          test -f "$APK"
-          ls -lh "$APK"
-          file "$APK"
+          test -s master-app/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh master-app/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload real Master APK
         uses: actions/upload-artifact@v4
         with:
-          name: KHAO-GALI-MASTER-APK
+          name: KHAO-GALI-MASTER-NATIVE-APK
           path: master-app/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
