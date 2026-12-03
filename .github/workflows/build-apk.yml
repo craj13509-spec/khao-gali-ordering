@@ -25,16 +25,18 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android project
+      - name: Extract V8 Android project
         run: |
-          unzip -o KHAO_GALI_ANDROID_PROJECT.zip
-          echo "android.useAndroidX=true" > KHAO_GALI_ANDROID_PROJECT/gradle.properties
-          echo "android.enableJetifier=true" >> KHAO_GALI_ANDROID_PROJECT/gradle.properties
-          cd KHAO_GALI_ANDROID_PROJECT
+          unzip -o KHAO_GALI_QR_LIVE_ORDER_V8_FIXED.zip -d .
+          echo "android.useAndroidX=true" > gradle.properties
+          echo "android.enableJetifier=true" >> gradle.properties
+
+      - name: Build APK
+        run: |
           gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: KHAO-GALI-APK
-          path: KHAO_GALI_ANDROID_PROJECT/app/build/outputs/apk/debug/app-debug.apk
+          name: KHAO-GALI-APK-V8
+          path: app/build/outputs/apk/debug/app-debug.apk
